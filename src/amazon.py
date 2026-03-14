@@ -2,6 +2,7 @@ import requests
 import os
 #import stmplib #enables to send emails
 from bs4 import BeautifulSoup
+import csv
 
 # This program takes an amazon link and prints you the name of the item with its 
 # current price.
@@ -24,15 +25,17 @@ headers = {
     'accept-language': 'en-US,en;q=0.9',
 }
 
-line1 = "============================"
-line2 = "----------------------------"
+line1 = "=================================="
+line2 = "----------------------------------"
 # generate menu options
 def create_menu():
     print(line1+"""
-URL Search.........1
-Product Search.....2
-Product Search 5...3
-Close Program....'q'
+URL Search...............1
+Product Search...........2
+Product Search 5.........3
+Export Data TXT..........4
+Export Data CSV..........5
+Close Program...........'q'
 """+line1)
 def check_price(url):
     page = requests.get(url, headers=headers, timeout=10)
@@ -46,6 +49,8 @@ def check_price(url):
     string1 = "\nThe item is: "
     string2 = "The current price is: "
     print(string1 + title+"\n"+ string2 +price + "\17")
+    data = [(title, price)]
+    return data
 # Function to get the first search result URL
 def get_first_amazon_result(query):
     parsed = query.split(",")
@@ -102,43 +107,22 @@ def send_mail():
     print("EMAIL SENT")
 
     server.quit()
-def main():
-    while True:
-        create_menu()
-        user_option = input("Choose an option: ")
-        # Enter amazon URL  
-        if user_option == "1":
-            user_url = input("\nEnter the URL of the Amazon the item you'd like to scrape: \n")
-            amazon_url = "www.amazon.com"
-            if amazon_url in user_url:
-                check_price(user_url)
-            else:
-                print("you must enter a existing product from the Amazon website\n")
-
-        # search amazon for productuserOption
-        elif user_option == "2":
-            print("-------------------------------")
-            print("format: (item, high-price limit)")
-            print("-------------------------------")
-            query = input("what are you looking for?\n")
-
-            # Open the first search result in the web browser
-            print("\nsearching...\n")
-
-            first_result_url = get_first_amazon_result(query)
-
-            check_price(first_result_url)
-        elif user_option == "3":
-            query = input("what are you looking for?\n")
-            # Open the first five search results in the web browser
-            print("\nsearching...\n")
-            five_results = get_first_five_amazon_results(query)
-            for url in five_results:
-             check_price(url)
-        # close program
-        elif user_option == "q":
-            os.system('cls||clear')
-            print("closing program...")
-            break
-# Call main function
-main()
+# Function to export data into a text file
+def export_data_txt():
+    with open("amazon_data.txt", "w") as file:
+        file.write("This is where the data will be stored")
+# Function to export data into a spreadsheet
+def export_data_csv(data):
+    with open("amazon_data.csv", "w") as csv_file:
+        writer = csv.writer(csv_file)
+        writer.writerow(["Item", "Price"])
+        # Write data rows here using writer.writerow([item, price])
+        for item, price in data:
+            writer.writerow([item, price])
+        #file.write("This is where the data will be stored")
+# Function to export data into a json file
+def export_data_json():    
+    with open("amazon_data.json", "w") as file:
+        pass
+        #file.write("This is where the data will be stored")
+# main function to run the program
