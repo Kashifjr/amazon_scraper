@@ -8,15 +8,11 @@ import csv
 # current price.
 # 
 # 
-# ===== Features to Add ====
+# ======================================= Features to Add =======================================
 # *Add ability to store this information into a file(json). Excel sheet and other data 
 # structures.
 # *[x]Enter a search and return for the 1st result from the amazon site itself. 
 # 
-
-# Debug Amazon link
-# debug_link1 = 'https://www.amazon.com/Zeee-Batteries-Connector-Helicopter-Quadcopter/dp/B0972RKJDS/ref=sr_1_1_sspa?dib=eyJ2IjoiMSJ9.5hKdpgWW2pJIzFBYoEmgISa8YfivcQIkJiiYH7x2uDDVHLid7O8FMbysu-IiGrTV9hhRztodkGYm1v_c0SOzA7sBpslljoajW1kCj6avS_PDuNKYYzuJpKRyp4mPv0USdpLwJTpxNjcMO9gtva-c87XNwc4VDWOStPAnDmwZX23MhzEFXPQhh_fY6AiIyXZ52Zeqn_nuGLBpAmiUckFK2n0x80Z715O2l6dRF8lLfshUfvs0z8KWsREoD_7WpLEC7UOd5UkGRmehhRPqj68_d3R9ptdWKicIisOgPpxyFQA.zND7HOSj5xD-rF-xX42SjraeFo7oWVYG6zbs4B1enRM&dib_tag=se&keywords=3s+lipo+battery&qid=1727061514&sr=8-1-spons&sp_csd=d2lkZ2V0TmFtZT1zcF9hdGY&psc=1'python -m venv <env_name>   
-
 # google 'my user agent'
 # the 'accept-language' will prevent Amazon from blocking this request
 # b/c they block when detecting a bot
@@ -24,37 +20,48 @@ headers = {
     'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/127.0.0.0 Safari/537.36 Edg/127.0.0.0',
     'accept-language': 'en-US,en;q=0.9',
 }
-
-line1 = "=================================="
-line2 = "----------------------------------"
-# generate menu options
-def create_menu():
-    print(line1+"""
-URL Search...............1
-Product Search...........2
-Product Search 5.........3
-Export Data TXT..........4
-Export Data CSV..........5
-Close Program...........'q'
-"""+line1)
+def print_items(items):
+    for item in items:
+        print(f"Item: {item[0]}\n   Price: {item[1]}\n")
+# get and format the price and item name from the amazon page
 def check_price(url):
-    page = requests.get(url, headers=headers, timeout=10)
-    soup = BeautifulSoup(page.content, 'html.parser')
+    data = []
+    for url in url:
+        page = requests.get(url, headers=headers, timeout=10)
+        soup = BeautifulSoup(page.content, 'html.parser')
 
-    title = soup.find(id="productTitle").get_text().strip()
-    whole = soup.find(attrs="a-price-whole").get_text()
-    decimal = soup.find(attrs="a-price-fraction").get_text()
-    price = whole + decimal
-    # format item name and cost
-    string1 = "\nThe item is: "
-    string2 = "The current price is: "
-    print(string1 + title+"\n"+ string2 +price + "\17")
-    data = [(title, price)]
+        title = soup.find(id="productTitle").get_text().strip()
+        whole = soup.find(attrs="a-price-whole").get_text()
+        decimal = soup.find(attrs="a-price-fraction").get_text()
+        price = whole + decimal
+
+        #data = [(title, price)]
+        #print(data)
+        data.append((title, price))
     return data
 # Function to get the first search result URL
+def get_products(query):
+    parsed = query.split(",")
+    num_of_results = 3
+    search = parsed[0]
+    if len(parsed) > 1:
+        high_price = parsed[1]
+        search = search+"&high-price="+high_price
+    if len(parsed) > 2:
+        num_of_results = int(parsed[2])
+    search_url = f"https://www.amazon.com/s?k={search}"
+    response = requests.get(search_url, headers=headers, timeout=10)
+    soup = BeautifulSoup(response.content, "html.parser")
+    # Find all product links
+    result_links = soup.find_all("a", class_="a-link-normal s-no-outline")
+    products = []
+    for link in result_links[:num_of_results]:
+        href = link.get("href")
+        if href:
+                products.append("https://amazon.com" + href)
+    return products   
 def get_first_amazon_result(query):
     parsed = query.split(",")
-    print(parsed)#debug
     search_url = f"https://www.amazon.com/s?k={query}"
     if len(parsed) > 1:
         high_price = parsed[1]
@@ -63,7 +70,6 @@ def get_first_amazon_result(query):
     response = requests.get(search_url, headers=headers, timeout=10)
     soup = BeautifulSoup(response.content, "html.parser")
     first_result = soup.find("a", class_="a-link-normal s-no-outline")
-    # print(first_result)
     if first_result:
         return "https://amazon.com"+first_result["href"]
     return None
@@ -72,16 +78,18 @@ def get_first_five_amazon_results(query):
     search_url = f"https://www.amazon.com/s?k={query}"
     response = requests.get(search_url, headers=headers, timeout=10)
     soup = BeautifulSoup(response.content, "html.parser")
-    
+    parsed = query.split(",")
+    num_of_results = 5
+    if len(parsed) > 2:
+        num_of_results = int(parsed[2])
+
     # Find all product links
     result_links = soup.find_all("a", class_="a-link-normal s-no-outline")
-    
-    # Extract up to 5 links
     links = []
-    for link in result_links[:5]:
+    for link in result_links[:num_of_results]:
         href = link.get("href")
         if href:
-            links.append("https://amazon.com" + href)
+                links.append("https://amazon.com" + href)
     
     return links   
 # Implementation to send an email when the prices is below a set threshold
@@ -108,9 +116,10 @@ def send_mail():
 
     server.quit()
 # Function to export data into a text file
-def export_data_txt():
-    with open("amazon_data.txt", "w") as file:
-        file.write("This is where the data will be stored")
+def export_data_txt(data):
+    with open("amazon_data.txt", "w") as txt_file:
+        for item, price in data:
+            txt_file.write(f"Item: {item}, Price: {price}\n")
 # Function to export data into a spreadsheet
 def export_data_csv(data):
     with open("amazon_data.csv", "w") as csv_file:
