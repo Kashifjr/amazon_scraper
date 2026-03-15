@@ -94,7 +94,7 @@ def get_first_five_amazon_results(query):
     return links   
 # Implementation to send an email when the prices is below a set threshold
 def send_mail():
-    server = stmplib.SMTP('smtp.gmail.com', 587)
+    server = stmplib.SMTP('smtp.gmail.com', 587) # type: ignore
     server.ehlo()#establishes connection 
     server.starttls()#encrypts connection
     server.ehlo()
